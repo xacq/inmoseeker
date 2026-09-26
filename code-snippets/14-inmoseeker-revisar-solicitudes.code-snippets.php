@@ -141,7 +141,74 @@ add_shortcode(
             }
         }
 
+		/*
+		|--------------------------------------------------------------------------
+		| PROCESAR RECHAZO
+		|--------------------------------------------------------------------------
+		*/
 
+		if (
+			isset($_POST['inmoseeker_rechazar'])
+			&&
+			isset($_POST['solicitud_id'])
+		) {
+
+			if (
+				!isset($_POST['inmoseeker_rechazo_nonce'])
+				||
+				!wp_verify_nonce(
+					sanitize_text_field(
+						wp_unslash(
+							$_POST['inmoseeker_rechazo_nonce']
+						)
+					),
+					'inmoseeker_rechazar_solicitud'
+				)
+			) {
+
+				return '
+					<div class="inmoseeker-admin-msg error">
+						Error de seguridad. Intenta nuevamente.
+					</div>
+				';
+			}
+
+			$solicitud_id =
+				absint($_POST['solicitud_id']);
+
+			$motivo =
+				$_POST['motivo_rechazo'] ?? '';
+
+			$resultado =
+				inmoseeker_service_rechazar_solicitud(
+					$solicitud_id,
+					$motivo
+				);
+
+			if (is_wp_error($resultado)) {
+
+				return '
+					<div class="inmoseeker-admin-msg error">'
+						. esc_html(
+							$resultado->get_error_message()
+						)
+					. '</div>
+				';
+			}
+
+			$url_actual =
+				add_query_arg(
+					'solicitud_rechazada',
+					'1',
+					get_permalink()
+				);
+
+			wp_safe_redirect($url_actual);
+
+			exit;
+		}
+		
+		
         /*
         |--------------------------------------------------------------------------
         | MENSAJE
@@ -174,6 +241,28 @@ add_shortcode(
                 </div>
             ';
         }
+		if (
+			isset($_GET['solicitud_rechazada'])
+			&&
+			sanitize_text_field(
+				wp_unslash(
+					$_GET['solicitud_rechazada']
+				)
+			) === '1'
+		) {
+
+			$mensaje = '
+				<div class="inmoseeker-admin-msg success">
+
+					<strong>
+						Solicitud rechazada correctamente.
+					</strong>
+
+					El usuario fue notificado por correo electrónico.
+
+				</div>
+			';
+		}
 
 
         /*
@@ -812,47 +901,90 @@ add_shortcode(
                         </div>
 
 
-                        <!-- APROBAR -->
+						<!-- ACCIONES -->
 
-                        <div class="inmoseeker-card-footer">
+						<div class="inmoseeker-card-footer">
 
+							<form
+								method="post"
+								class="inmoseeker-aprobar-form"
+							>
 
-                            <form method="post">
+								<?php
 
+								wp_nonce_field(
+									'inmoseeker_marcar_leida',
+									'inmoseeker_nonce'
+								);
 
-                                <?php
+								?>
 
-                                wp_nonce_field(
-                                    'inmoseeker_marcar_leida',
-                                    'inmoseeker_nonce'
-                                );
+								<input
+									type="hidden"
+									name="solicitud_id"
+									value="<?php echo esc_attr(
+										$solicitud->id
+									); ?>"
+								>
 
-                                ?>
+								<button
+									type="submit"
+									name="inmoseeker_marcar_leida"
+									value="1"
+									class="inmoseeker-read-button"
+								>
+									Aprobar solicitud
+								</button>
 
-
-                                <input
-                                    type="hidden"
-                                    name="solicitud_id"
-                                    value="<?php echo esc_attr(
-                                        $solicitud->id
-                                    ); ?>"
-                                >
-
-
-                                <button
-                                    type="submit"
-                                    name="inmoseeker_marcar_leida"
-                                    value="1"
-                                    class="inmoseeker-read-button"
-                                >
-                                    Aprobar solicitud
-                                </button>
-
-
-                            </form>
+							</form>
 
 
-                        </div>
+							<form
+								method="post"
+								class="inmoseeker-rechazo-form"
+								onsubmit="return confirm(
+									'¿Confirmas el rechazo de esta solicitud?'
+								);"
+							>
+
+								<?php
+
+								wp_nonce_field(
+									'inmoseeker_rechazar_solicitud',
+									'inmoseeker_rechazo_nonce'
+								);
+
+								?>
+
+								<input
+									type="hidden"
+									name="solicitud_id"
+									value="<?php echo esc_attr(
+										$solicitud->id
+									); ?>"
+								>
+
+								<textarea
+									name="motivo_rechazo"
+									rows="3"
+									minlength="5"
+									maxlength="1000"
+									required
+									placeholder="Indica el motivo del rechazo o las correcciones necesarias..."
+								></textarea>
+
+								<button
+									type="submit"
+									name="inmoseeker_rechazar"
+									value="1"
+									class="inmoseeker-reject-button"
+								>
+									Rechazar solicitud
+								</button>
+
+							</form>
+
+						</div>
 
 
                     </article>
@@ -1032,17 +1164,53 @@ add_shortcode(
             }
 
 
-            .inmoseeker-card-footer {
+			.inmoseeker-card-footer {
+				display: grid;
+				grid-template-columns:
+					minmax(180px, auto)
+					minmax(300px, 1fr);
+				align-items: end;
+				gap: 18px;
+				padding: 18px 22px;
+				background: #fafafa;
+			}
 
-                display: flex;
+			.inmoseeker-aprobar-form,
+			.inmoseeker-rechazo-form {
+				margin: 0;
+			}
 
-                justify-content: flex-end;
+			.inmoseeker-rechazo-form {
+				display: grid;
+				gap: 10px;
+			}
 
-                padding: 18px 22px;
+			.inmoseeker-rechazo-form textarea {
+				width: 100%;
+				min-height: 85px;
+				padding: 11px 13px;
+				border: 1px solid #d1d5db;
+				border-radius: 6px;
+				resize: vertical;
+				box-sizing: border-box;
+				font-family: inherit;
+			}
 
-                background: #fafafa;
-            }
+			.inmoseeker-reject-button {
+				justify-self: end;
+				border: none;
+				border-radius: 6px;
+				background: #b91c1c;
+				color: #fff;
+				padding: 12px 20px;
+				font-size: 14px;
+				font-weight: 700;
+				cursor: pointer;
+			}
 
+			.inmoseeker-reject-button:hover {
+				background: #7f1d1d;
+			}
 
             .inmoseeker-read-button {
 
@@ -1189,16 +1357,20 @@ add_shortcode(
                 }
 
 
-                .inmoseeker-card-footer {
+				.inmoseeker-card-footer {
+					grid-template-columns: 1fr;
+					align-items: stretch;
+				}
 
-                    justify-content: stretch;
-                }
+				.inmoseeker-card-footer form,
+				.inmoseeker-read-button,
+				.inmoseeker-reject-button {
+					width: 100%;
+				}
 
-
-                .inmoseeker-card-footer form {
-
-                    width: 100%;
-                }
+				.inmoseeker-reject-button {
+					justify-self: stretch;
+				}
 
 
                 .inmoseeker-read-button {

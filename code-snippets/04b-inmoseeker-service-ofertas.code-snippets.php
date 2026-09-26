@@ -248,6 +248,54 @@ if (!function_exists('inmoseeker_service_crear_oferta')) {
 
 /*
 |--------------------------------------------------------------------------
+| Resumen de ofertas por usuario
+|--------------------------------------------------------------------------
+*/
+
+if (!function_exists('inmoseeker_service_get_resumen_ofertas_usuario')) {
+
+    function inmoseeker_service_get_resumen_ofertas_usuario(
+        $usuario_id
+    ) {
+
+        $usuario_id = absint($usuario_id);
+
+        $resumen = [
+            'total'         => 0,
+            'pendientes'    => 0,
+            'contactadas'   => 0,
+            'seleccionadas' => 0,
+            'descartadas'   => 0,
+        ];
+
+        if (!$usuario_id) {
+            return $resumen;
+        }
+
+        $datos =
+            inmoseeker_repo_get_resumen_ofertas_usuario(
+                $usuario_id
+            );
+
+        if (!is_array($datos)) {
+            return $resumen;
+        }
+
+        foreach ($resumen as $clave => $valor) {
+            $resumen[$clave] =
+                isset($datos[$clave])
+                    ? (int) $datos[$clave]
+                    : 0;
+        }
+
+        return $resumen;
+    }
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
 | Notificar nueva oferta
 |--------------------------------------------------------------------------
 */
@@ -457,5 +505,43 @@ if (!function_exists('inmoseeker_service_notificar_nueva_oferta')) {
                 'Content-Type: text/html; charset=UTF-8'
             ]
         );
+    }
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Resumen global de ofertas
+|--------------------------------------------------------------------------
+*/
+
+if (!function_exists('inmoseeker_service_get_resumen_ofertas')) {
+
+    function inmoseeker_service_get_resumen_ofertas() {
+
+        $resumen = [
+            'total'         => 0,
+            'pendientes'    => 0,
+            'contactadas'   => 0,
+            'seleccionadas' => 0,
+            'descartadas'   => 0,
+        ];
+
+        $datos =
+            inmoseeker_repo_get_resumen_ofertas();
+
+        if (!is_array($datos)) {
+            return $resumen;
+        }
+
+        foreach ($resumen as $clave => $valor) {
+
+            $resumen[$clave] =
+                isset($datos[$clave])
+                    ? (int) $datos[$clave]
+                    : 0;
+        }
+
+        return $resumen;
     }
 }

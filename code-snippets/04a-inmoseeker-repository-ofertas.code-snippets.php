@@ -218,3 +218,114 @@ if (!function_exists('inmoseeker_repo_guardar_imagen_oferta')) {
         );
     }
 }
+
+/*
+|--------------------------------------------------------------------------
+| Resumen de ofertas por usuario
+|--------------------------------------------------------------------------
+*/
+
+if (!function_exists('inmoseeker_repo_get_resumen_ofertas_usuario')) {
+
+    function inmoseeker_repo_get_resumen_ofertas_usuario(
+        $usuario_id
+    ) {
+
+        global $wpdb;
+
+        return $wpdb->get_row(
+            $wpdb->prepare(
+                "
+                SELECT
+                    COUNT(*) AS total,
+
+                    SUM(
+                        CASE
+                            WHEN estado = 'pendiente'
+                            THEN 1 ELSE 0
+                        END
+                    ) AS pendientes,
+
+                    SUM(
+                        CASE
+                            WHEN estado = 'contactado'
+                            THEN 1 ELSE 0
+                        END
+                    ) AS contactadas,
+
+                    SUM(
+                        CASE
+                            WHEN estado = 'seleccionada'
+                            THEN 1 ELSE 0
+                        END
+                    ) AS seleccionadas,
+
+                    SUM(
+                        CASE
+                            WHEN estado = 'descartada'
+                            THEN 1 ELSE 0
+                        END
+                    ) AS descartadas
+
+                FROM " . INMOSEEKER_TABLE_OFERTAS . "
+
+                WHERE usuario_id = %d
+                ",
+                $usuario_id
+            ),
+            ARRAY_A
+        );
+    }
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Resumen global de ofertas
+|--------------------------------------------------------------------------
+*/
+
+if (!function_exists('inmoseeker_repo_get_resumen_ofertas')) {
+
+    function inmoseeker_repo_get_resumen_ofertas() {
+
+        global $wpdb;
+
+        return $wpdb->get_row(
+            "
+            SELECT
+                COUNT(*) AS total,
+
+                SUM(
+                    CASE
+                        WHEN estado = 'pendiente'
+                        THEN 1 ELSE 0
+                    END
+                ) AS pendientes,
+
+                SUM(
+                    CASE
+                        WHEN estado = 'contactado'
+                        THEN 1 ELSE 0
+                    END
+                ) AS contactadas,
+
+                SUM(
+                    CASE
+                        WHEN estado = 'seleccionada'
+                        THEN 1 ELSE 0
+                    END
+                ) AS seleccionadas,
+
+                SUM(
+                    CASE
+                        WHEN estado = 'descartada'
+                        THEN 1 ELSE 0
+                    END
+                ) AS descartadas
+
+            FROM " . INMOSEEKER_TABLE_OFERTAS,
+            ARRAY_A
+        );
+    }
+}

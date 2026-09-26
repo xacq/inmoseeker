@@ -221,6 +221,11 @@ add_shortcode(
         $es_aprobada =
             $status === 'read';
 
+		$es_rechazada =
+			$status === INMOSEEKER_SOLICITUD_RECHAZADA;
+
+		$motivo_rechazo =
+			$solicitud->motivo_rechazo ?? '';
 
         /*
         |--------------------------------------------------------------------------
@@ -317,11 +322,15 @@ add_shortcode(
 
                             echo 'Pendiente de revisión';
 
-                        } elseif ($es_aprobada) {
+						} elseif ($es_aprobada) {
 
-                            echo 'Aprobada';
+							echo 'Aprobada';
 
-                        } else {
+						} elseif ($es_rechazada) {
+
+							echo 'Requiere correcciones';
+
+						} else {
 
                             echo esc_html(
                                 ucfirst($status)
@@ -600,6 +609,27 @@ add_shortcode(
             <?php endif; ?>
 
 
+			<?php if ($es_rechazada) : ?>
+
+				<div class="detalle-rechazo">
+
+					<strong>
+						Correcciones solicitadas por el administrador
+					</strong>
+
+					<p>
+						<?php echo nl2br(
+							esc_html(
+								$motivo_rechazo
+								?: 'No se especificó un motivo.'
+							)
+						); ?>
+					</p>
+
+				</div>
+
+			<?php endif; ?>
+				
             <div class="acciones-solicitud">
 
 
@@ -621,7 +651,9 @@ add_shortcode(
 				); ?>"
 				class="btn-editar-solicitud"
 			>
-				Editar solicitud
+			<?php echo $es_rechazada
+				? 'Corregir solicitud'
+				: 'Editar solicitud'; ?>
 			</a>
 
 
@@ -923,6 +955,28 @@ add_shortcode(
                 6px;
         }
 
+		.detalle-estado.estado-rejected {
+			background: #fdecec;
+			color: #9b1c1c;
+		}
+
+		.detalle-rechazo {
+			margin-top: 20px;
+			padding: 18px;
+			background: #fff5f5;
+			border-left: 4px solid #b91c1c;
+			border-radius: 7px;
+		}
+
+		.detalle-rechazo strong {
+			color: #9b1c1c;
+		}
+
+		.detalle-rechazo p {
+			margin: 8px 0 0;
+			color: #4b5563;
+			line-height: 1.6;
+		}
 
         @media (
             max-width: 700px

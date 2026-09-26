@@ -42,6 +42,15 @@ if (!defined('INMOSEEKER_TABLE_SOLICITUDES')) {
 
 }
 
+if (!defined('INMOSEEKER_TABLE_SOLICITUD_META')) {
+
+    define(
+        'INMOSEEKER_TABLE_SOLICITUD_META',
+        $wpdb->prefix . 'fluentform_submission_meta'
+    );
+
+}
+
 if (!defined('INMOSEEKER_TABLE_OFERTAS')) {
 
     define(
@@ -71,6 +80,48 @@ if (!defined('INMOSEEKER_FORM_SOLICITUD')) {
     define(
         'INMOSEEKER_FORM_SOLICITUD',
         3
+    );
+
+}
+
+/*
+|--------------------------------------------------------------------------
+| ESTADOS SOLICITUDES
+|--------------------------------------------------------------------------
+*/
+
+if (!defined('INMOSEEKER_SOLICITUD_PENDIENTE')) {
+
+    define(
+        'INMOSEEKER_SOLICITUD_PENDIENTE',
+        'unread'
+    );
+
+}
+
+if (!defined('INMOSEEKER_SOLICITUD_APROBADA')) {
+
+    define(
+        'INMOSEEKER_SOLICITUD_APROBADA',
+        'read'
+    );
+
+}
+
+if (!defined('INMOSEEKER_SOLICITUD_RECHAZADA')) {
+
+    define(
+        'INMOSEEKER_SOLICITUD_RECHAZADA',
+        'rejected'
+    );
+
+}
+
+if (!defined('INMOSEEKER_META_MOTIVO_RECHAZO')) {
+
+    define(
+        'INMOSEEKER_META_MOTIVO_RECHAZO',
+        'inmoseeker_motivo_rechazo'
     );
 
 }
