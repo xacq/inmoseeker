@@ -1,6 +1,9 @@
 <?php
 
 /**
+ * 11 - INMOSEEKER BUSCAR SOLICITUDES
+ */
+/**
  * Codigo para buscar solicitudes por el user
  */
 add_shortcode('buscar_solicitudes', function () {
@@ -13,78 +16,28 @@ add_shortcode('buscar_solicitudes', function () {
         ';
     }
 
-    global $wpdb;
-
-    $form_id          = 3;
     $limite_registros = 100;
     $por_pagina       = 12;
 
-    $tabla = $wpdb->prefix . 'fluentform_submissions';
-
     /*
     |--------------------------------------------------------------------------
-    | SOLICITUDES APROBADAS
+    | SOLICITUDES APROBADAS DESDE EL SERVICE
     |--------------------------------------------------------------------------
     */
 
-    $solicitudes = $wpdb->get_results(
-        $wpdb->prepare(
-            "
-            SELECT id, response, created_at
-            FROM {$tabla}
-            WHERE form_id = %d
-            AND status = 'read'
-            ORDER BY created_at DESC
-            LIMIT %d
-            ",
-            $form_id,
+    if (!function_exists('inmoseeker_service_get_publicas')) {
+        return '<div class="inmoseeker-no-solicitudes">El Core de Inmoseeker no está disponible.</div>';
+    }
+
+    $solicitudes = inmoseeker_service_get_publicas();
+
+    if (!empty($solicitudes)) {
+        $solicitudes = array_slice(
+            $solicitudes,
+            0,
             $limite_registros
-        )
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | FUNCIONES AUXILIARES
-    |--------------------------------------------------------------------------
-    */
-
-    $array_valores = function ($valor) {
-
-        if (empty($valor)) {
-            return [];
-        }
-
-        if (!is_array($valor)) {
-            $valor = [$valor];
-        }
-
-        return array_values(
-            array_filter(
-                array_map('trim', $valor)
-            )
         );
-    };
-
-
-    $numero = function ($valor) {
-
-        if (is_array($valor)) {
-            $valor = reset($valor);
-        }
-
-        if ($valor === '' || $valor === null) {
-            return 0;
-        }
-
-        $valor = str_replace(',', '', (string) $valor);
-        $valor = preg_replace('/[^\d.\-]/', '', $valor);
-
-        return is_numeric($valor)
-            ? (float) $valor
-            : 0;
-    };
-
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -100,91 +53,29 @@ add_shortcode('buscar_solicitudes', function () {
     $recamaras_disponibles   = [];
     $banos_disponibles       = [];
 
-
     foreach ($solicitudes as $solicitud) {
 
-        $datos = json_decode(
-            $solicitud->response,
-            true
-        );
+        $datos = $solicitud->datos ?? [];
 
         if (!$datos) {
             continue;
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | CAMPOS FLUENT FORMS
-        |--------------------------------------------------------------------------
-        */
-
-        $operacion = trim(
-            $datos['dropdown'] ?? ''
-        );
-
-        $tipos = $array_valores(
-            $datos['checkbox'] ?? []
-        );
-
-        $ciudades = $array_valores(
-            $datos['multi_select'] ?? []
-        );
-
-        $zona = trim(
-            $datos['input_text_2'] ?? ''
-        );
-
-        $colonia = trim(
-            $datos['input_text_1'] ?? ''
-        );
-
-        $codigo_postal = trim(
-            $datos['numeric_field'] ?? ''
-        );
-
-        $precio_min = $numero(
-            $datos['dropdown_5'] ?? ''
-        );
-
-        $moneda = trim(
-            $datos['dropdown_1'] ?? ''
-        );
-
-        $precio_max = $numero(
-            $datos['dropdown_4'] ?? ''
-        );
-
-        $amueblado = $array_valores(
-            $datos['checkbox_1'] ?? []
-        );
-
-        $recamaras = $array_valores(
-            $datos['checkbox_2'] ?? []
-        );
-
-        $banos = $array_valores(
-            $datos['checkbox_3'] ?? []
-        );
-
-        $sup_min = $numero(
-            $datos['numeric_field_2'] ?? ''
-        );
-
-        $sup_max = $numero(
-            $datos['numeric_field_3'] ?? ''
-        );
-
-        $mas_informacion = trim(
-            $datos['description'] ?? ''
-        );
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | FILTROS DISPONIBLES
-        |--------------------------------------------------------------------------
-        */
+        $operacion = $datos['operacion'] ?? '';
+        $tipos = $datos['tipo_propiedad'] ?? [];
+        $ciudades = $datos['ciudad'] ?? [];
+        $zona = $datos['zona'] ?? '';
+        $colonia = $datos['colonia'] ?? '';
+        $codigo_postal = $datos['codigo_postal'] ?? '';
+        $precio_min = $datos['precio_min'] ?? 0;
+        $precio_max = $datos['precio_max'] ?? 0;
+        $moneda = $datos['moneda'] ?? '';
+        $amueblado = $datos['amueblado'] ?? [];
+        $recamaras = $datos['recamaras'] ?? [];
+        $banos = $datos['banos'] ?? [];
+        $sup_min = $datos['superficie_min'] ?? 0;
+        $sup_max = $datos['superficie_max'] ?? 0;
+        $mas_informacion = $datos['descripcion'] ?? '';
 
         if ($operacion) {
             $operaciones_disponibles[$operacion] = $operacion;
@@ -206,47 +97,23 @@ add_shortcode('buscar_solicitudes', function () {
             $banos_disponibles[$bano] = $bano;
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | REGISTRO
-        |--------------------------------------------------------------------------
-        */
-
         $registros[] = [
-
             'id' => (int) $solicitud->id,
-
             'operacion' => $operacion,
-
             'tipos' => $tipos,
-
             'ciudades' => $ciudades,
-
             'zona' => $zona,
-
             'colonia' => $colonia,
-
             'codigo_postal' => $codigo_postal,
-
             'precio_min' => $precio_min,
-
             'precio_max' => $precio_max,
-
             'moneda' => $moneda,
-
             'amueblado' => $amueblado,
-
             'recamaras' => $recamaras,
-
             'banos' => $banos,
-
             'sup_min' => $sup_min,
-
             'sup_max' => $sup_max,
-
             'mas_informacion' => $mas_informacion,
-
             'created_at' => $solicitud->created_at
         ];
     }
