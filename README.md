@@ -1,3 +1,6 @@
+<img width="292" height="99" alt="image" src="https://github.com/user-attachments/assets/73dddae0-7fcc-41f7-abae-3b3f947c8947" />
+
+
 # InmoSeeker
 
 InmoSeeker es un MVP inmobiliario desarrollado sobre WordPress que conecta solicitudes de búsqueda de inmuebles con usuarios que disponen de propiedades compatibles.
