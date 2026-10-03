@@ -238,6 +238,41 @@ if (!function_exists('inmoseeker_service_aprobar_solicitud')) {
             return false;
         }
 
+		$url_solicitud =
+			add_query_arg(
+				'id',
+				(int) $solicitud->id,
+				home_url('/panel/mi-solicitud/')
+			);
+
+		inmoseeker_crear_notificacion(
+			[
+				'user_id' =>
+					(int) $solicitud->user_id,
+
+				'tipo' =>
+					'solicitud_aprobada',
+
+				'entidad_tipo' =>
+					'solicitud',
+
+				'entidad_id' =>
+					(int) $solicitud->id,
+
+				'titulo' =>
+					'Solicitud aprobada',
+
+				'mensaje' =>
+					'Tu solicitud #'
+					. (int) $solicitud->id
+					. ' fue aprobada y ya está publicada.',
+
+				'url' =>
+					$url_solicitud
+			]
+		);
+		
+		
         inmoseeker_service_notificar_solicitud_aprobada(
             $solicitud
         );
@@ -362,6 +397,42 @@ if (!function_exists('inmoseeker_service_rechazar_solicitud')) {
             );
         }
 
+		$url_solicitud =
+			add_query_arg(
+				'id',
+				(int) $solicitud->id,
+				home_url('/panel/mi-solicitud/')
+			);
+
+		inmoseeker_crear_notificacion(
+			[
+				'user_id' =>
+					(int) $solicitud->user_id,
+
+				'tipo' =>
+					'solicitud_rechazada',
+
+				'entidad_tipo' =>
+					'solicitud',
+
+				'entidad_id' =>
+					(int) $solicitud->id,
+
+				'titulo' =>
+					'Tu solicitud requiere correcciones',
+
+				'mensaje' =>
+					'Solicitud #'
+					. (int) $solicitud->id
+					. ': '
+					. $motivo,
+
+				'url' =>
+					$url_solicitud
+			]
+		);
+		
+		
         inmoseeker_service_notificar_solicitud_rechazada(
             $solicitud,
             $motivo

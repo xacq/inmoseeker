@@ -329,3 +329,138 @@ if (!function_exists('inmoseeker_repo_get_resumen_ofertas')) {
         );
     }
 }
+
+
+/*
+|--------------------------------------------------------------------------
+| Actualizar contenido editable de oferta
+|--------------------------------------------------------------------------
+*/
+
+if (!function_exists('inmoseeker_repo_actualizar_contenido_oferta')) {
+
+    function inmoseeker_repo_actualizar_contenido_oferta(
+        $oferta_id,
+        $informacion_inmueble
+    ) {
+
+        global $wpdb;
+
+        return $wpdb->update(
+            INMOSEEKER_TABLE_OFERTAS,
+            [
+                'informacion_inmueble' =>
+                    $informacion_inmueble,
+
+                'updated_at' =>
+                    current_time('mysql')
+            ],
+            [
+                'id' => $oferta_id
+            ],
+            [
+                '%s',
+                '%s'
+            ],
+            [
+                '%d'
+            ]
+        );
+    }
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Sincronizar imágenes conservadas
+|--------------------------------------------------------------------------
+|
+| No elimina físicamente los attachments de WordPress.
+| Solo elimina la relación imagen <-> oferta.
+|
+*/
+
+if (!function_exists('inmoseeker_repo_sincronizar_imagenes_oferta')) {
+
+    function inmoseeker_repo_sincronizar_imagenes_oferta(
+        $oferta_id,
+        $imagenes_conservar = []
+    ) {
+
+        global $wpdb;
+
+        $oferta_id = absint($oferta_id);
+
+        $imagenes_conservar =
+            array_values(
+                array_unique(
+                    array_filter(
+                        array_map(
+                            'absint',
+                            (array) $imagenes_conservar
+                        )
+                    )
+                )
+            );
+
+
+        /*
+         * Si no se conserva ninguna foto,
+         * eliminamos todas las relaciones.
+         */
+
+        if (empty($imagenes_conservar)) {
+
+            return $wpdb->delete(
+                INMOSEEKER_TABLE_IMAGENES,
+                [
+                    'oferta_id' => $oferta_id
+                ],
+                [
+                    '%d'
+                ]
+            );
+        }
+
+
+        /*
+         * Eliminar únicamente las imágenes
+         * que NO fueron seleccionadas.
+         */
+
+        $placeholders =
+            implode(
+                ',',
+                array_fill(
+                    0,
+                    count($imagenes_conservar),
+                    '%d'
+                )
+            );
+
+
+        $sql =
+            "
+            DELETE FROM "
+            . INMOSEEKER_TABLE_IMAGENES
+            . "
+            WHERE oferta_id = %d
+            AND attachment_id NOT IN ($placeholders)
+            ";
+
+
+        $parametros =
+            array_merge(
+                [$oferta_id],
+                $imagenes_conservar
+            );
+
+
+        return $wpdb->query(
+            $wpdb->prepare(
+                $sql,
+                ...$parametros
+            )
+        );
+    }
+}

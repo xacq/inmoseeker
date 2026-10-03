@@ -14,12 +14,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-
 add_action(
     'wp_ajax_inmoseeker_enviar_oferta',
     'inmoseeker_ajax_enviar_oferta'
 );
-
 
 if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
 
@@ -35,12 +33,10 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
 
             wp_send_json_error(
                 [
-                    'message' =>
-                        'Debes iniciar sesión.'
+                    'message' => 'Debes iniciar sesión.'
                 ]
             );
         }
-
 
         /*
         |--------------------------------------------------------------------------
@@ -53,7 +49,6 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
             'nonce'
         );
 
-
         /*
         |--------------------------------------------------------------------------
         | DATOS
@@ -62,11 +57,8 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
 
         $solicitud_id =
             isset($_POST['solicitud_id'])
-                ? absint(
-                    $_POST['solicitud_id']
-                )
+                ? absint($_POST['solicitud_id'])
                 : 0;
-
 
         $enlace_inmueble =
             isset($_POST['enlace_inmueble'])
@@ -77,7 +69,6 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                 )
                 : '';
 
-
         $informacion_inmueble =
             isset($_POST['informacion_inmueble'])
                 ? sanitize_textarea_field(
@@ -87,6 +78,15 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                 )
                 : '';
 
+        if (!$solicitud_id) {
+
+            wp_send_json_error(
+                [
+                    'message' =>
+                        'La solicitud no es válida.'
+                ]
+            );
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -96,15 +96,12 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
 
         $numero_imagenes = 0;
 
-
         if (
             isset($_FILES['imagenes'])
             &&
             isset($_FILES['imagenes']['name'])
             &&
-            is_array(
-                $_FILES['imagenes']['name']
-            )
+            is_array($_FILES['imagenes']['name'])
         ) {
 
             $numero_imagenes =
@@ -114,7 +111,6 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                     )
                 );
         }
-
 
         if ($numero_imagenes > 5) {
 
@@ -126,12 +122,25 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
             );
         }
 
-
         /*
         |--------------------------------------------------------------------------
         | CREAR OFERTA
         |--------------------------------------------------------------------------
         */
+
+        if (
+            !function_exists(
+                'inmoseeker_service_crear_oferta'
+            )
+        ) {
+
+            wp_send_json_error(
+                [
+                    'message' =>
+                        'No está disponible el servicio de creación de ofertas.'
+                ]
+            );
+        }
 
         $resultado =
             inmoseeker_service_crear_oferta(
@@ -147,7 +156,6 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                 ]
             );
 
-
         if (is_wp_error($resultado)) {
 
             wp_send_json_error(
@@ -158,10 +166,18 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
             );
         }
 
-
         $oferta_id =
-            (int) $resultado;
+            absint($resultado);
 
+        if (!$oferta_id) {
+
+            wp_send_json_error(
+                [
+                    'message' =>
+                        'No fue posible crear la oferta.'
+                ]
+            );
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -170,7 +186,6 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
         */
 
         $imagenes_guardadas = 0;
-
 
         if ($numero_imagenes > 0) {
 
@@ -183,10 +198,8 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
             require_once ABSPATH
                 . 'wp-admin/includes/image.php';
 
-
             $archivos =
                 $_FILES['imagenes'];
-
 
             $tipos_permitidos = [
                 'jpg',
@@ -195,10 +208,12 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                 'webp'
             ];
 
+            $total_archivos =
+                count($archivos['name']);
 
             for (
                 $i = 0;
-                $i < count($archivos['name']);
+                $i < $total_archivos;
                 $i++
             ) {
 
@@ -210,9 +225,8 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                     continue;
                 }
 
-
                 /*
-                 * Error de subida
+                 * Validar error de subida
                  */
 
                 if (
@@ -226,28 +240,29 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                     continue;
                 }
 
-
                 /*
                  * Máximo 5 MB
                  */
 
                 if (
+                    !isset(
+                        $archivos['size'][$i]
+                    )
+                    ||
                     (int) $archivos['size'][$i]
                     > 5 * 1024 * 1024
                 ) {
                     continue;
                 }
 
-
                 /*
-                 * Extensión
+                 * Validar extensión
                  */
 
                 $tipo =
                     wp_check_filetype(
                         $archivos['name'][$i]
                     );
-
 
                 if (
                     empty($tipo['ext'])
@@ -263,9 +278,8 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                     continue;
                 }
 
-
                 /*
-                 * Archivo individual
+                 * Preparar archivo
                  */
 
                 $archivo = [
@@ -275,31 +289,33 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                         ),
 
                     'type' =>
-                        $archivos['type'][$i],
+                        $archivos['type'][$i]
+                        ?? '',
 
                     'tmp_name' =>
-                        $archivos['tmp_name'][$i],
+                        $archivos['tmp_name'][$i]
+                        ?? '',
 
                     'error' =>
-                        $archivos['error'][$i],
+                        $archivos['error'][$i]
+                        ?? UPLOAD_ERR_NO_FILE,
 
                     'size' =>
                         $archivos['size'][$i]
+                        ?? 0
                 ];
 
-
                 /*
-                 * Media Library
+                 * Subir a Media Library
                  */
 
                 $attachment_id =
                     media_handle_sideload(
                         $archivo,
                         0,
-                        'Inmoseeker - Oferta #'
+                        'InmoSeeker - Oferta #'
                         . $oferta_id
                     );
-
 
                 if (
                     is_wp_error(
@@ -309,49 +325,85 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                     continue;
                 }
 
-
                 /*
-                 * Relacionar imagen
+                 * Relacionar imagen con oferta
                  */
 
-                $guardada =
-                    inmoseeker_repo_guardar_imagen_oferta(
-                        $oferta_id,
+                if (
+                    function_exists(
+                        'inmoseeker_repo_guardar_imagen_oferta'
+                    )
+                ) {
+
+                    $guardada =
+                        inmoseeker_repo_guardar_imagen_oferta(
+                            $oferta_id,
+                            $attachment_id,
+                            $imagenes_guardadas + 1
+                        );
+
+                    if ($guardada !== false) {
+
+                        $imagenes_guardadas++;
+                    }
+
+                } else {
+
+                    /*
+                     * Si no existe el repository,
+                     * no dejamos attachment huérfano.
+                     */
+
+                    wp_delete_attachment(
                         $attachment_id,
-                        $imagenes_guardadas + 1
+                        true
                     );
-
-
-                if ($guardada !== false) {
-
-                    $imagenes_guardadas++;
                 }
             }
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | NOTIFICAR AL ADMINISTRADOR
+        |--------------------------------------------------------------------------
+        */
 
-		/*
-		|--------------------------------------------------------------------------
-		| NOTIFICAR AL ADMINISTRADOR
-		|--------------------------------------------------------------------------
-		*/
+        $correo_admin = false;
 
-		if (
-			function_exists(
-				'inmoseeker_service_notificar_nueva_oferta'
-			)
-		) {
+        if (
+            function_exists(
+                'inmoseeker_service_notificar_nueva_oferta'
+            )
+        ) {
 
-			inmoseeker_service_notificar_nueva_oferta(
-				$oferta_id,
-				$solicitud_id,
-				$enlace_inmueble,
-				$informacion_inmueble,
-				$imagenes_guardadas
-			);
-		}
-		
-		
+            $correo_admin =
+                inmoseeker_service_notificar_nueva_oferta(
+                    $oferta_id,
+                    $solicitud_id,
+                    $enlace_inmueble,
+                    $informacion_inmueble,
+                    $imagenes_guardadas
+                );
+
+            error_log(
+                '[InmoSeeker] Oferta #'
+                . $oferta_id
+                . ' | correo administrador: '
+                . (
+                    $correo_admin
+                        ? 'ENVIADO'
+                        : 'FALLO'
+                )
+            );
+
+        } else {
+
+            error_log(
+                '[InmoSeeker] No existe '
+                . 'inmoseeker_service_notificar_nueva_oferta()'
+            );
+        }
+
         /*
         |--------------------------------------------------------------------------
         | RESPUESTA
@@ -367,7 +419,12 @@ if (!function_exists('inmoseeker_ajax_enviar_oferta')) {
                     $oferta_id,
 
                 'imagenes' =>
-                    $imagenes_guardadas
+                    $imagenes_guardadas,
+
+                'correo_admin' =>
+                    $correo_admin
+                        ? 'enviado'
+                        : 'fallo'
             ]
         );
     }

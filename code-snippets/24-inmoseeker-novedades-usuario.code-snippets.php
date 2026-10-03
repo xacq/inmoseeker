@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+
 add_shortcode(
     'inmoseeker_novedades',
     function () {
@@ -25,9 +26,54 @@ add_shortcode(
             return '<p>Debes iniciar sesión.</p>';
         }
 
-        $solicitudes =
-            inmoseeker_service_get_rechazadas_usuario(
-                get_current_user_id()
+		/*
+		|--------------------------------------------------------------------------
+		| MARCAR TODAS LAS NOTIFICACIONES COMO LEÍDAS
+		|--------------------------------------------------------------------------
+		*/
+
+		if (
+			isset($_POST['inmoseeker_accion'])
+			&&
+			$_POST['inmoseeker_accion'] === 'marcar_todas_leidas'
+		) {
+
+			if (
+				!isset($_POST['_wpnonce'])
+				||
+				!wp_verify_nonce(
+					sanitize_text_field(
+						wp_unslash($_POST['_wpnonce'])
+					),
+					'inmoseeker_marcar_todas_leidas'
+				)
+			) {
+				return '<p>No se pudo validar la solicitud.</p>';
+			}
+
+			inmoseeker_marcar_todas_notificaciones_leidas(
+				get_current_user_id()
+			);
+
+			wp_safe_redirect(
+				home_url('/panel/novedades/')
+			);
+
+			exit;
+		}
+		
+        $user_id =
+            get_current_user_id();
+
+        $notificaciones =
+            inmoseeker_get_notificaciones_usuario(
+                $user_id,
+                50
+            );
+
+        $no_leidas =
+            inmoseeker_contar_notificaciones_no_leidas(
+                $user_id
             );
 
         ob_start();
@@ -36,23 +82,21 @@ add_shortcode(
 
         <div class="inmoseeker-novedades">
 
-            <header class="inmoseeker-novedades-header">
+            <header class="novedades-header">
 
                 <div>
                     <h2>Novedades</h2>
 
                     <p>
-                        Revisa las solicitudes que requieren
-                        tu atención.
+                        Revisa las actualizaciones de tus
+                        solicitudes y ofertas.
                     </p>
                 </div>
 
-                <?php if ($solicitudes) : ?>
+                <?php if ($no_leidas > 0) : ?>
 
-                    <span class="inmoseeker-novedades-count">
-                        <?php echo esc_html(
-                            count($solicitudes)
-                        ); ?>
+                    <span class="novedades-contador">
+                        <?php echo esc_html($no_leidas); ?>
                     </span>
 
                 <?php endif; ?>
@@ -60,156 +104,176 @@ add_shortcode(
             </header>
 
 
-            <?php if (!$solicitudes) : ?>
+            <?php if ($no_leidas > 0) : ?>
 
-                <div class="inmoseeker-novedades-empty">
+			<form
+				method="post"
+				action=""
+				class="novedades-leer-todas"
+			>
+
+				<input
+					type="hidden"
+					name="inmoseeker_accion"
+					value="marcar_todas_leidas"
+				>
+
+				<?php
+				wp_nonce_field(
+					'inmoseeker_marcar_todas_leidas'
+				);
+				?>
+
+				<button type="submit">
+					Marcar todas como leídas
+				</button>
+
+			</form>
+
+            <?php endif; ?>
+
+
+            <?php if (!$notificaciones) : ?>
+
+                <div class="novedades-vacio">
 
                     <strong>
-                        No tienes novedades pendientes.
+                        No tienes novedades.
                     </strong>
 
                     <span>
-                        Te informaremos aquí cuando una solicitud
-                        requiera correcciones.
+                        Aquí aparecerán las actualizaciones
+                        de tus solicitudes y ofertas.
                     </span>
 
                 </div>
 
             <?php else : ?>
 
-                <div class="inmoseeker-novedades-list">
+                <div class="novedades-lista">
 
-                    <?php foreach ($solicitudes as $solicitud) : ?>
+                    <?php foreach ($notificaciones as $notificacion) : ?>
 
                         <?php
 
-                        $datos =
-                            $solicitud->datos ?? [];
+                        $es_leida =
+                            (int) $notificacion->leida === 1;
 
-                        $operacion =
-                            $datos['operacion']
-                            ?? 'Solicitud';
+                        $es_aprobada =
+                            $notificacion->tipo
+                            === 'solicitud_aprobada';
 
-                        $tipos =
-                            $datos['tipo_propiedad']
-                            ?? [];
+                        $es_rechazada =
+                            $notificacion->tipo
+                            === 'solicitud_rechazada';
 
-                        $motivo =
-                            $solicitud->motivo_rechazo
-                            ?? '';
-
-                        $detalle_url =
-                            add_query_arg(
-                                'id',
-                                (int) $solicitud->id,
-                                home_url(
-                                    '/panel/mi-solicitud/'
-                                )
-                            );
-
-                        $editar_url =
-                            add_query_arg(
-                                'id',
-                                (int) $solicitud->id,
-                                home_url(
-                                    '/panel/editar-solicitud/'
-                                )
-                            );
+                        $clase_tipo =
+                            $es_aprobada
+                                ? 'aprobada'
+                                : (
+                                    $es_rechazada
+                                        ? 'rechazada'
+                                        : 'general'
+                                );
 
                         ?>
 
-                        <article class="inmoseeker-novedad-card">
+                        <article
+                            class="novedad-card <?php
+                                echo esc_attr($clase_tipo);
 
-                            <div class="inmoseeker-novedad-top">
+                                echo $es_leida
+                                    ? ' leida'
+                                    : ' no-leida';
+                            ?>"
+                        >
 
-                                <div>
+                            <div class="novedad-principal">
 
-                                    <span class="inmoseeker-novedad-status">
-                                        Requiere correcciones
-                                    </span>
+                                <div class="novedad-icono">
 
-                                    <h3>
-                                        Solicitud #
-                                        <?php echo esc_html(
-                                            $solicitud->id
-                                        ); ?>
-                                    </h3>
+                                    <?php if ($es_aprobada) : ?>
+                                        ✓
+                                    <?php elseif ($es_rechazada) : ?>
+                                        !
+                                    <?php else : ?>
+                                        i
+                                    <?php endif; ?>
 
                                 </div>
 
-                                <span class="inmoseeker-novedad-fecha">
 
-                                    <?php echo esc_html(
-                                        inmoseeker_fecha(
-                                            $solicitud->updated_at
-                                            ?: $solicitud->created_at
-                                        )
-                                    ); ?>
+                                <div class="novedad-contenido">
 
-                                </span>
+                                    <div class="novedad-encabezado">
 
-                            </div>
+                                        <h3>
+                                            <?php echo esc_html(
+                                                $notificacion->titulo
+                                            ); ?>
+                                        </h3>
 
+                                        <?php if (!$es_leida) : ?>
 
-                            <p class="inmoseeker-novedad-resumen">
+                                            <span class="etiqueta-nueva">
+                                                Nueva
+                                            </span>
 
-                                <?php echo esc_html(
-                                    $operacion
-                                ); ?>
+                                        <?php endif; ?>
 
-                                <?php if ($tipos) : ?>
-
-                                    ·
-
-                                    <?php echo esc_html(
-                                        implode(
-                                            ' / ',
-                                            $tipos
-                                        )
-                                    ); ?>
-
-                                <?php endif; ?>
-
-                            </p>
+                                    </div>
 
 
-                            <div class="inmoseeker-novedad-motivo">
-
-                                <strong>
-                                    Observación del administrador
-                                </strong>
-
-                                <p>
-                                    <?php echo nl2br(
-                                        esc_html(
-                                            $motivo
-                                            ?: 'No se especificó un motivo.'
-                                        )
-                                    ); ?>
-                                </p>
-
-                            </div>
+                                    <p>
+                                        <?php echo nl2br(
+                                            esc_html(
+                                                $notificacion->mensaje
+                                            )
+                                        ); ?>
+                                    </p>
 
 
-                            <div class="inmoseeker-novedad-actions">
+                                    <span class="novedad-fecha">
 
-                                <a
-                                    href="<?php echo esc_url(
-                                        $detalle_url
-                                    ); ?>"
-                                    class="inmoseeker-btn-detalle"
-                                >
-                                    Ver solicitud
-                                </a>
+                                        <?php echo esc_html(
+                                            inmoseeker_fecha(
+                                                $notificacion->created_at
+                                            )
+                                        ); ?>
 
-                                <a
-                                    href="<?php echo esc_url(
-                                        $editar_url
-                                    ); ?>"
-                                    class="inmoseeker-btn-corregir"
-                                >
-                                    Corregir solicitud
-                                </a>
+                                    </span>
+											
+									<?php if (
+										$es_rechazada
+										&&
+										!empty($notificacion->entidad_id)
+									) : ?>
+
+										<?php
+										$url_corregir =
+											add_query_arg(
+												'id',
+												absint($notificacion->entidad_id),
+												home_url(
+													'/panel/editar-solicitud-2/'
+												)
+											);
+										?>
+
+										<div class="novedad-acciones">
+
+											<a
+												href="<?php echo esc_url($url_corregir); ?>"
+												class="novedad-boton"
+											>
+												Corregir solicitud
+											</a>
+
+										</div>
+
+									<?php endif; ?>											
+											
+                                </div>
 
                             </div>
 
@@ -230,25 +294,25 @@ add_shortcode(
                 margin: 30px auto;
             }
 
-            .inmoseeker-novedades-header {
+            .novedades-header {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
                 gap: 20px;
-                margin-bottom: 24px;
+                margin-bottom: 18px;
             }
 
-            .inmoseeker-novedades-header h2 {
+            .novedades-header h2 {
                 margin: 0 0 6px;
                 color: #12284c;
             }
 
-            .inmoseeker-novedades-header p {
+            .novedades-header p {
                 margin: 0;
-                color: #666;
+                color: #667085;
             }
 
-            .inmoseeker-novedades-count {
+            .novedades-contador {
                 display: grid;
                 place-items: center;
                 min-width: 42px;
@@ -258,98 +322,139 @@ add_shortcode(
                 background: #f9423a;
                 border-radius: 50%;
                 font-weight: 700;
+                box-sizing: border-box;
             }
 
-            .inmoseeker-novedades-list {
+            .novedades-leer-todas {
+                display: flex;
+                justify-content: flex-end;
+                margin: 0 0 18px;
+            }
+
+            .novedades-leer-todas button {
+                border: 0;
+                padding: 9px 14px;
+                color: #12284c;
+                background: #eef2f6;
+                border-radius: 6px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+
+            .novedades-lista {
                 display: grid;
-                gap: 18px;
+                gap: 14px;
             }
 
-            .inmoseeker-novedad-card {
-                padding: 22px;
+            .novedad-card {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 22px;
+                padding: 20px;
                 background: #fff;
                 border: 1px solid #e5e7eb;
-                border-left: 5px solid #b91c1c;
+                border-left: 5px solid #94a3b8;
                 border-radius: 10px;
             }
 
-            .inmoseeker-novedad-top {
+            .novedad-card.no-leida {
+                box-shadow: 0 5px 18px rgba(18, 40, 76, .09);
+            }
+
+            .novedad-card.leida {
+                opacity: .76;
+                background: #fafafa;
+            }
+
+            .novedad-card.aprobada {
+                border-left-color: #16a34a;
+            }
+
+            .novedad-card.rechazada {
+                border-left-color: #b91c1c;
+            }
+
+            .novedad-principal {
                 display: flex;
-                justify-content: space-between;
                 align-items: flex-start;
-                gap: 20px;
+                gap: 15px;
+                min-width: 0;
             }
 
-            .inmoseeker-novedad-top h3 {
-                margin: 8px 0 0;
+            .novedad-icono {
+                display: grid;
+                place-items: center;
+                flex: 0 0 38px;
+                width: 38px;
+                height: 38px;
+                color: #fff;
+                background: #64748b;
+                border-radius: 50%;
+                font-weight: 800;
+            }
+
+            .aprobada .novedad-icono {
+                background: #16a34a;
+            }
+
+            .rechazada .novedad-icono {
+                background: #b91c1c;
+            }
+
+            .novedad-contenido {
+                min-width: 0;
+            }
+
+            .novedad-encabezado {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 9px;
+            }
+
+            .novedad-encabezado h3 {
+                margin: 0;
                 color: #12284c;
+                font-size: 17px;
             }
 
-            .inmoseeker-novedad-status {
-                display: inline-block;
-                padding: 5px 9px;
-                color: #9b1c1c;
-                background: #fdecec;
-                border-radius: 5px;
-                font-size: 12px;
+            .etiqueta-nueva {
+                padding: 3px 7px;
+                color: #fff;
+                background: #f9423a;
+                border-radius: 10px;
+                font-size: 11px;
                 font-weight: 700;
             }
 
-            .inmoseeker-novedad-fecha {
-                color: #777;
-                font-size: 13px;
-            }
-
-            .inmoseeker-novedad-resumen {
-                margin: 14px 0;
+            .novedad-contenido p {
+                margin: 8px 0;
                 color: #4b5563;
+                line-height: 1.55;
             }
 
-            .inmoseeker-novedad-motivo {
-                padding: 16px;
-                background: #fff5f5;
-                border-radius: 7px;
+            .novedad-fecha {
+                color: #7b8493;
+                font-size: 12px;
             }
 
-            .inmoseeker-novedad-motivo strong {
-                color: #9b1c1c;
-            }
-
-            .inmoseeker-novedad-motivo p {
-                margin: 8px 0 0;
-                line-height: 1.6;
-            }
-
-            .inmoseeker-novedad-actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 10px;
-                margin-top: 18px;
-            }
-
-            .inmoseeker-novedad-actions a {
+            .novedad-boton {
+                flex: 0 0 auto;
                 padding: 11px 16px;
+                color: #fff;
+                background: #12284c;
                 border-radius: 6px;
                 text-decoration: none;
                 font-weight: 700;
+                text-align: center;
             }
 
-            .inmoseeker-btn-detalle {
-                color: #12284c;
-                background: #f1f2f4;
-            }
-
-            .inmoseeker-btn-corregir {
-                color: white !important;
+            .rechazada .novedad-boton {
                 background: #f9423a;
             }
-		
-		    .inmoseeker-btn-corregir:hover {
-                color: #f9423a  !important;
-                background: #12284c;
-            }
 
-            .inmoseeker-novedades-empty {
+            .novedades-vacio {
                 padding: 45px 25px;
                 text-align: center;
                 background: #fff;
@@ -357,31 +462,56 @@ add_shortcode(
                 border-radius: 10px;
             }
 
-            .inmoseeker-novedades-empty strong,
-            .inmoseeker-novedades-empty span {
+            .novedades-vacio strong,
+            .novedades-vacio span {
                 display: block;
             }
 
-            .inmoseeker-novedades-empty strong {
-                color: #12284c;
+            .novedades-vacio strong {
                 margin-bottom: 8px;
+                color: #12284c;
             }
 
-            .inmoseeker-novedades-empty span {
+            .novedades-vacio span {
                 color: #777;
             }
+		
+			.novedad-acciones {
+				margin-top: 12px;
+			}
 
-            @media (max-width: 600px) {
-                .inmoseeker-novedad-top {
+			.novedad-boton {
+				display: inline-block;
+				padding: 9px 14px;
+				color: #fff !important;
+				background: #12284c;
+				border-radius: 6px;
+				text-decoration: none;
+				font-size: 12px;
+				font-weight: 700;
+			}
+
+			.rechazada .novedad-boton {
+				background: #f9423a;
+			}
+
+			.novedad-boton:hover {
+				opacity: .9;
+			}
+
+            @media (max-width: 650px) {
+                .novedad-card {
+                    align-items: stretch;
                     flex-direction: column;
                 }
 
-                .inmoseeker-novedad-actions {
-                    flex-direction: column;
+                .novedad-boton {
+                    width: 100%;
+                    box-sizing: border-box;
                 }
 
-                .inmoseeker-novedad-actions a {
-                    text-align: center;
+                .novedades-leer-todas button {
+                    width: 100%;
                 }
             }
         </style>

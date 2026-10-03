@@ -182,3 +182,11 @@ if (!defined('INMOSEEKER_ESTADO_DESCARTADA')) {
     );
 
 }
+
+if (!defined('INMOSEEKER_TABLE_NOTIFICACIONES')) {
+
+    define(
+        'INMOSEEKER_TABLE_NOTIFICACIONES',
+        $wpdb->prefix . 'inmoseeker_notificaciones'
+    );
+}
